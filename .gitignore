@@ -28,3 +28,6 @@ artifacts/
 mlruns/
 reports/generated/
 *.log
+*.pyc
+*.iml
+.ipynb_checkpoints/
