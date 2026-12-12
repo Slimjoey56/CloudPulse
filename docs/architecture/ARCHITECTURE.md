@@ -35,6 +35,24 @@ Anomaly detection     Demand forecasting
 
 The diagram describes the intended architecture, not a claim that all components have been implemented.
 
+## Implemented package layout
+
+```text
+src/cloudpulse/
+├── cli.py              # `cloudpulse <command>` entry point, logging setup
+├── data/               # acquisition, loading, validation, audit, preparation, exploration
+├── detectors/
+│   ├── robust.py       # static and causal rolling robust z-score + shared evaluator
+│   └── isolation_forest.py
+├── evaluation/
+│   ├── events.py       # event-level metrics (events, delay, alarms, false alarms)
+│   └── compare.py      # all detectors under one protocol
+├── telemetry/          # telemetry record schema and validation
+└── visualisation.py    # documentation figures (optional `viz` extra)
+```
+
+Every detector produces one score per row (higher = more anomalous; NaN = unscored). The scores pass through a single evaluator, `evaluate_precomputed_scores`, which applies the chronological split, validation-only threshold selection and the metrics. A new detector therefore only has to produce scores to be comparable with every existing one.
+
 ## Data ingestion
 
 The first source adapter targets the pinned Microsoft Cloud Monitoring Dataset snapshot. It:
@@ -77,7 +95,7 @@ An API and user interface are later milestones. They must consume versioned mode
 
 ## Technology choices
 
-The initial Python package uses NumPy, Pandas, and Pydantic. Pytest, Ruff, and mypy are development tools. FastAPI is an optional API dependency.
+The package uses NumPy, pandas, Pydantic and scikit-learn; Matplotlib is an optional `viz` dependency. Pytest, Ruff, mypy and pre-commit are development tools. FastAPI is an optional API dependency reserved for the inference-service stage.
 
 PostgreSQL, Kafka, Docker, AWS, Terraform, and a UI framework remain planned options—not current runtime requirements. Their introduction must be justified by an implemented use case rather than included as decoration.
 

@@ -73,4 +73,4 @@ The conservative recall calculation counts the 49 unscored positive labels as mi
 - It does not validate CPU/memory prediction, root-cause analysis, capacity forecasting, or generalisation to other cloud providers.
 - It does not justify tuning a threshold on the held-out test partition.
 
-The full per-series validation and test metrics are available in the `microsoft-cloud-monitoring-baseline` GitHub Actions artifact.
+The full per-series validation and test metrics are available in the `cloudpulse-research-reports` GitHub Actions artifact.

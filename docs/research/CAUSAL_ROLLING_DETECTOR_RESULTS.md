@@ -72,7 +72,7 @@ The experiment does not establish production alert quality. Point-level metrics 
 Run:
 
 ```bash
-python -m cloudpulse.data.evaluate_microsoft_baseline
+cloudpulse evaluate
 ```
 
-The generated artifact is `microsoft-cloud-monitoring-causal-rolling` in the GitHub Actions workflow. Default rolling parameters can be changed using `--rolling-window`, `--rolling-min-periods`, and `--max-gap-factor`.
+The report is included in the `cloudpulse-research-reports` artifact of the GitHub Actions workflow. Default rolling parameters can be changed using `--rolling-window`, `--rolling-min-periods`, and `--max-gap-factor`.

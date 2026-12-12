@@ -28,12 +28,12 @@ This roadmap is dependency-driven. A stage is complete only when its acceptance 
 ## Stage 2 — Exploratory analysis and baseline
 - [x] Generate per-series distribution, temporal-interval, missingness, and label summaries.
 - [x] Add reproducible exploratory-analysis output to dataset CI artifacts.
-- [ ] Define anomaly-event handling and point-label evaluation policy.
+- [x] Define anomaly-event handling and point-label evaluation policy (event metrics in `cloudpulse.evaluation.events`).
 - [x] Implement a fixed-threshold robust z-score anomaly-detection baseline.
 - [x] Compare a per-series validation-selected threshold without using test labels.
 - [x] Implement a causal rolling robust detector with past-only windows and temporal-gap resets.
 - [x] Add validation-only threshold selection and CI evaluation for the rolling detector.
-- [ ] Analyse rolling detector error profiles and compare against static baselines.
+- [x] Compare rolling detector error profiles against static baselines at point and event level.
 - [ ] Implement a separate static threshold baseline and compare its error profile.
 - [ ] Implement a simple forecasting baseline for suitable signals.
 - [ ] Define chronological validation and test boundaries.
@@ -41,10 +41,10 @@ This roadmap is dependency-driven. A stage is complete only when its acceptance 
 **Exit criteria:** baseline metrics and error analysis generated from reproducible experiments.
 
 ## Stage 3 — Candidate machine-learning models
-- [ ] Implement candidate anomaly detectors.
+- [x] Implement candidate anomaly detectors (Isolation Forest on causal features).
 - [ ] Implement candidate forecasting models.
-- [ ] Tune using validation data only.
-- [ ] Evaluate once on the held-out test period.
+- [x] Tune using validation data only (per-series threshold selection).
+- [x] Evaluate once on the held-out test period.
 - [ ] Perform robustness and ablation analysis.
 
 **Exit criteria:** complete experiment records, comparison tables, and limitations.
@@ -63,9 +63,9 @@ This roadmap is dependency-driven. A stage is complete only when its acceptance 
 - [ ] Add operator feedback workflow.
 
 ## Stage 6 — Cloud and deployment engineering
-- [ ] Containerise validated services.
+- [x] Containerise the research pipeline (Dockerfile).
 - [ ] Define environment-specific configuration.
-- [ ] Add CI checks and reproducible deployment instructions.
+- [x] Add CI checks (Python 3.11/3.12 matrix, coverage gate, full pipeline run).
 - [ ] Provision minimal cloud resources through reviewed infrastructure code.
 - [ ] Document security controls and cost assumptions.
 

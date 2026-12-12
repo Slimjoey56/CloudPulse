@@ -50,7 +50,7 @@ The validation and test partitions are scored with the same historical-only rule
 Run:
 
 ```bash
-python -m cloudpulse.data.evaluate_microsoft_baseline
+cloudpulse evaluate
 ```
 
 The command writes the static baseline report and the causal rolling report under `reports/generated/`. Rolling parameters can be changed with `--rolling-window`, `--rolling-min-periods`, and `--max-gap-factor`.

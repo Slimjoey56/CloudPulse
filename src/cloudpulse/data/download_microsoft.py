@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import shutil
@@ -107,16 +106,12 @@ def download_dataset(output_dir: Path) -> dict[str, object]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=Path("data/raw/microsoft_cloud_monitoring"),
-        help="Local destination for the raw dataset",
-    )
-    args = parser.parse_args()
-    manifest = download_dataset(args.output)
-    print(json.dumps(manifest, indent=2))
+    """Backward-compatible entry point; equivalent to ``cloudpulse download``."""
+    import sys
+
+    from cloudpulse.cli import main as cli_main
+
+    raise SystemExit(cli_main(["download", *sys.argv[1:]]))
 
 
 if __name__ == "__main__":

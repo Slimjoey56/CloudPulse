@@ -39,6 +39,6 @@ Value statistics are never pooled across different series. The source contains d
 
 ## Reproduction
 
-Run `python -m cloudpulse.data.explore_microsoft`.
+Run `cloudpulse explore`.
 
 The default output is `reports/generated/microsoft_cloud_monitoring_exploration.json`. The generated report includes the modelling-view preparation counts used to produce the summaries.

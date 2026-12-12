@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-import argparse
-import json
-from pathlib import Path
 
 import pandas as pd
 
-from cloudpulse.data.microsoft import load_microsoft_series
 from cloudpulse.data.preparation import prepare_microsoft_model_frame
 
 
@@ -99,30 +95,12 @@ def build_audit_report(frame: pd.DataFrame) -> dict[str, object]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--data",
-        type=Path,
-        default=Path("data/raw/microsoft_cloud_monitoring"),
-        help="Directory containing the extracted CSV and metadata files",
-    )
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=Path("reports/generated/microsoft_cloud_monitoring_audit.json"),
-        help="Path for the JSON audit report",
-    )
-    args = parser.parse_args()
+    """Backward-compatible entry point; equivalent to ``cloudpulse audit``."""
+    import sys
 
-    frame = load_microsoft_series(args.data)
-    report = build_audit_report(frame)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"Rows: {report['row_count']}")
-    print(f"Series: {report['series_count']}")
-    print(f"Missing measurements: {report['missing_value_count']}")
-    print(f"Anomaly points: {report['anomaly_points']}")
-    print(f"Report: {args.output}")
+    from cloudpulse.cli import main as cli_main
+
+    raise SystemExit(cli_main(["audit", *sys.argv[1:]]))
 
 
 if __name__ == "__main__":

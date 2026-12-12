@@ -63,7 +63,7 @@ This dataset does not directly establish:
 Run:
 
 ```bash
-python -m cloudpulse.data.download_microsoft
+cloudpulse download
 ```
 
 The downloader pins the source commit and writes a local provenance manifest containing the retrieval timestamp and SHA-256 of the downloaded archive. It expects 60 CSV and 60 JSON metadata files. Raw data is excluded from Git by `.gitignore`.

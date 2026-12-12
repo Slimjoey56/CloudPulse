@@ -44,6 +44,6 @@ Test micro metrics aggregate confusion counts across series. Per-series metrics 
 
 ## Reproduction
 
-Run `python -m cloudpulse.data.evaluate_microsoft_baseline`.
+Run `cloudpulse evaluate`.
 
 The default output is `reports/generated/microsoft_robust_zscore_baseline.json`. The report includes both fixed-threshold and validation-selected test metrics, the selected threshold and fallback reason for each series, and preprocessing counts so every exclusion is visible alongside the evaluation results.

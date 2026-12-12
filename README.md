@@ -2,57 +2,69 @@
 
 **Anomaly detection for cloud service telemetry, built as a reproducible research project.**
 
-![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
-![pandas](https://img.shields.io/badge/pandas-150458?logo=pandas&logoColor=white)
-![pytest](https://img.shields.io/badge/tests-pytest-0A9EDC?logo=pytest&logoColor=white)
+[![Python quality](https://github.com/Slimjoey56/CloudPulse/actions/workflows/quality.yml/badge.svg)](https://github.com/Slimjoey56/CloudPulse/actions/workflows/quality.yml)
+![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white)
+![Coverage](https://img.shields.io/badge/coverage-93%25-brightgreen)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikitlearn&logoColor=white)
 ![Ruff](https://img.shields.io/badge/lint-ruff-D7FF64?logo=ruff&logoColor=black)
 ![mypy](https://img.shields.io/badge/types-mypy-2A6DB2)
-![GitHub Actions](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
 
-CloudPulse studies how well simple, explainable detectors can flag unusual behaviour in real cloud service metrics such as request rates, database activity and latency. It uses the expert-labelled **Microsoft Cloud Monitoring Dataset** (60 time series) and follows strict evaluation rules: chronological splits, a baseline for every model, no tuning on test data, and every result recorded, including the weak ones.
+CloudPulse compares anomaly detectors on real cloud service metrics, such as request rates, database activity and latency, from the expert-labelled **Microsoft Cloud Monitoring Dataset** (60 time series). Every detector follows the same strict protocol: chronological splits, fitting on training data only, thresholds chosen without test labels, and every result recorded, including the unflattering ones.
 
-## Results so far
+## Results
 
-Both detectors were evaluated on the held-out final 20% of each series (45,051 test rows), with a threshold fixed at 3.5 before evaluation.
+Three detectors, evaluated on the held-out final 20% of every series (45,051 test points, 66 labelled anomaly events) at the same predeclared threshold:
 
-| Detector | Scoring coverage | Precision | Recall | F1 |
-|---|---:|---:|---:|---:|
-| Static robust z-score (baseline) | 84.7% | 10.9% | 60.5% | 18.6% |
-| **Causal rolling robust z-score** | **91.7%** | **13.5%** | 52.3% | **21.5%** |
+| Detector | Precision | Recall | F1 | Event recall | False alarms per 1,000 points |
+|---|---:|---:|---:|---:|---:|
+| Static robust z-score (baseline) | 11.0% | 60.5% | 18.5% | 92.4% | **5.8** |
+| Causal rolling robust z-score | **13.5%** | 52.3% | **21.5%** | 97.0% | 12.0 |
+| Isolation Forest (causal features) | 7.3% | **81.9%** | 13.4% | **98.5%** | 19.5 |
 
-**Key findings**
+![Detector comparison](docs/figures/detector_comparison.png)
 
-- The rolling detector, which only looks at the previous 60 observations, scores 7 points more of the data and cuts false alarms by 26% (2,594 → 1,923), at the cost of some recall.
-- Tuning thresholds per series on validation data helped the static baseline slightly (F1 18.6% → 19.5%) but *hurt* the rolling detector (21.5% → 16.8%). Threshold tuning did not transfer reliably to later data.
-- Precision is still low for both detectors, so neither is ready for production alerting. That gap is what the next stages of the project target.
+**What the results show**
 
-Full write-ups: [baseline results](docs/research/ROBUST_ZSCORE_BASELINE_RESULTS.md) · [rolling detector results](docs/research/CAUSAL_ROLLING_DETECTOR_RESULTS.md)
+- **There is no single winner.** The Isolation Forest finds the most anomalies and misses just 1 of 66 incidents. The rolling detector has the best point-level F1. The static baseline raises the fewest false alarms.
+- **Point metrics alone can mislead.** The rolling detector has fewer false-positive *points* than the baseline but more than twice as many false *alarms* (541 vs 260), because its errors are scattered rather than grouped into runs. Event-level metrics were added for exactly this reason.
+- **Adaptive windows can forget sustained incidents.** In the example below, the rolling detector stops alerting during a long anomalous episode, because its window absorbs the new level and treats it as normal.
+- **Precision is still low for every detector**, so none is ready for production alerting. That is the next research target.
+
+![Telemetry with labelled anomalies and each detector's alerts](docs/figures/example_series_alerts.png)
+
+Full write-up: [detector comparison](docs/research/DETECTOR_COMPARISON_RESULTS.md) · [Isolation Forest protocol](docs/research/ISOLATION_FOREST.md) · [baseline results](docs/research/ROBUST_ZSCORE_BASELINE_RESULTS.md) · [rolling detector results](docs/research/CAUSAL_ROLLING_DETECTOR_RESULTS.md)
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    A[Pinned dataset download] --> B[Load 60 series<br/>+ CSVW metadata]
-    B --> C[Validate timestamps,<br/>values and labels]
-    C --> D[Data-quality audit<br/>duplicates & conflicts]
-    D --> E[Modelling view<br/>exact copies collapsed,<br/>conflicts excluded]
-    E --> F[Chronological<br/>60/20/20 split]
-    F --> G[Detectors<br/>static & rolling z-score]
-    G --> H[Evaluation report<br/>generated in CI]
+    A[Pinned dataset download<br/>+ provenance manifest] --> B[Load & validate<br/>60 series]
+    B --> C[Quality audit<br/>duplicates & conflicts]
+    C --> D[Modelling view]
+    D --> E[Chronological<br/>60/20/20 split]
+    E --> F1[Static z-score]
+    E --> F2[Rolling z-score]
+    E --> F3[Isolation Forest]
+    F1 & F2 & F3 --> G[Shared evaluator<br/>point + event metrics]
+    G --> H[Reports & figures<br/>generated in CI]
 ```
 
-- **Reproducible data:** the dataset is downloaded at a pinned commit, so every run uses identical inputs. Raw data is never committed.
-- **Careful data handling:** a quality audit found exact-duplicate rows and conflicting readings for the same timestamp. Exact copies are collapsed and unresolved conflicts are excluded ([investigation](docs/data/DUPLICATE_RECORD_INVESTIGATION.md), [policy](docs/data/MODELLING_VIEW_POLICY.md)).
-- **No look-ahead:** the rolling detector only uses past observations and resets after gaps in the data.
-- **Experiments run in CI:** GitHub Actions downloads the data, runs the audit, the exploration and both evaluations, and stores the reports as build artifacts.
+- **Reproducible data:** the dataset is downloaded at a pinned commit, and its SHA-256 and retrieval time are recorded. Raw data is never committed.
+- **One evaluator for every detector:** each detector outputs one score per row, and `evaluate_precomputed_scores` applies the identical split, threshold selection and metrics, so comparisons are fair by construction.
+- **No look-ahead:** the rolling detector and the Isolation Forest features use only past observations, and tests check that changing a future value never changes a past score.
+- **Deterministic:** fixed seeds, so repeated runs give identical numbers.
 
 ## Engineering quality
 
-- `src/` package layout with typed code (mypy)
-- 33 unit tests (pytest, with coverage)
-- Linting and formatting with Ruff
-- CI workflow that runs all of the above on every push
-- Design and research documentation in [`docs/`](docs)
+| Practice | How |
+|---|---|
+| Tests | 51 pytest tests, **93% coverage**, CI fails below 85% |
+| Static analysis | Ruff linting and formatting, mypy type checking |
+| CI | GitHub Actions on Python 3.11 and 3.12, plus a job that downloads the data, runs the whole pipeline and publishes the reports and figures |
+| Packaging | `pyproject.toml`, `src/` layout, one `cloudpulse` command |
+| Reproducibility | Pinned data, Dockerfile, Makefile, pre-commit hooks, [changelog](CHANGELOG.md) |
+| Documentation | [Research plan](docs/research/RESEARCH_PLAN.md), [architecture](docs/architecture/ARCHITECTURE.md), [dataset card](docs/data/DATASET_CARD_MICROSOFT.md), [data governance](docs/data/DATA_GOVERNANCE.md) |
 
 ## Getting started
 
@@ -61,24 +73,32 @@ Requires Python 3.11 or later.
 ```bash
 git clone https://github.com/Slimjoey56/CloudPulse.git
 cd CloudPulse
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\Activate.ps1
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
+
+cloudpulse download    # fetch the pinned dataset
+cloudpulse compare     # run all detectors and print the comparison table
 ```
 
-Run the pipeline:
+Every command:
 
-```bash
-python -m cloudpulse.data.download_microsoft          # fetch the pinned dataset
-python -m cloudpulse.data.audit_microsoft             # data-quality report
-python -m cloudpulse.data.explore_microsoft           # per-series summaries
-python -m cloudpulse.data.evaluate_microsoft_baseline # detector evaluation
+```text
+cloudpulse download   fetch the pinned dataset snapshot
+cloudpulse audit      write the data-quality report
+cloudpulse explore    write per-series exploratory summaries
+cloudpulse evaluate   evaluate the robust z-score detectors
+cloudpulse compare    compare all detectors, including event metrics
+cloudpulse figures    regenerate the documentation figures
 ```
 
-Reports are written to `reports/generated/`. Run the quality checks with:
+Shortcuts: `make pipeline` runs everything, `make check` runs every quality gate, and `make help` lists the rest. Reports are written to `reports/generated/`.
+
+With Docker:
 
 ```bash
-ruff check . && ruff format --check . && mypy src && pytest
+docker build -t cloudpulse .
+docker run --rm -v "$PWD/data:/app/data" -v "$PWD/reports:/app/reports" cloudpulse download
+docker run --rm -v "$PWD/data:/app/data" -v "$PWD/reports:/app/reports" cloudpulse compare
 ```
 
 ## Project structure
@@ -86,43 +106,32 @@ ruff check . && ruff format --check . && mypy src && pytest
 ```text
 CloudPulse/
 ├── src/cloudpulse/
-│   ├── data/         # download, loading, audit, preparation, detectors, evaluation
-│   └── telemetry/    # telemetry record schema and validation
-├── tests/            # unit tests
-├── docs/
-│   ├── architecture/ # system design
-│   ├── data/         # dataset card, governance, duplicate investigation
-│   └── research/     # research plan, protocols and results
+│   ├── cli.py            # `cloudpulse` command
+│   ├── data/             # download, loading, validation, audit, preparation
+│   ├── detectors/        # robust z-score detectors, Isolation Forest
+│   ├── evaluation/       # event metrics, detector comparison
+│   ├── telemetry/        # record schema and validation
+│   └── visualisation.py  # documentation figures
+├── tests/                # unit and end-to-end tests (synthetic data, mocked network)
+├── docs/                 # research protocols and results, data docs, architecture, figures
+├── Dockerfile · Makefile · CHANGELOG.md
 └── .github/workflows/quality.yml
 ```
-
-## Documentation
-
-| Topic | Document |
-|---|---|
-| Research plan | [RESEARCH_PLAN.md](docs/research/RESEARCH_PLAN.md) |
-| Architecture | [ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) |
-| Why this dataset | [DATASET_DECISION.md](docs/data/DATASET_DECISION.md) · [dataset card](docs/data/DATASET_CARD_MICROSOFT.md) |
-| Exploratory findings | [EXPLORATORY_FINDINGS.md](docs/research/EXPLORATORY_FINDINGS.md) |
-| Baseline protocol and results | [protocol](docs/research/ROBUST_ZSCORE_BASELINE.md) · [results](docs/research/ROBUST_ZSCORE_BASELINE_RESULTS.md) |
-| Rolling detector protocol and results | [protocol](docs/research/CAUSAL_ROLLING_DETECTOR.md) · [results](docs/research/CAUSAL_ROLLING_DETECTOR_RESULTS.md) |
-| Data governance | [DATA_GOVERNANCE.md](docs/data/DATA_GOVERNANCE.md) |
-| Roadmap | [ROADMAP.md](docs/ROADMAP.md) |
-| Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ## Roadmap
 
 - [x] Pinned data acquisition, validation and quality audit
 - [x] Exploratory analysis per series
-- [x] Static robust z-score baseline
-- [x] Causal rolling detector with validation-only threshold selection
-- [ ] Per-series error analysis and event-level metrics (detection delay, alert counts)
+- [x] Static and causal rolling robust z-score detectors
+- [x] Isolation Forest under the same protocol
+- [x] Event-level metrics (detection delay, false alarms per 1,000 points)
+- [ ] Per-series error analysis and alarm suppression tuned on validation data
 - [ ] Forecasting baseline for workload signals
-- [ ] Learned models (for example Isolation Forest and LSTM autoencoder) compared against these baselines
+- [ ] Inference API and monitoring dashboard ([full roadmap](docs/ROADMAP.md))
 
 ## Scope
 
-The Microsoft dataset covers service-level signals, not CPU or memory utilisation, so this phase does not make claims about root-cause analysis or capacity prediction. CloudPulse is a research prototype; it does not change any infrastructure automatically.
+The Microsoft dataset covers service-level signals, not CPU or memory utilisation, so this phase makes no claims about root-cause analysis or capacity prediction. CloudPulse is a research prototype; it never changes infrastructure automatically.
 
 ## Author
 
