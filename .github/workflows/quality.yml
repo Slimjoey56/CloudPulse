@@ -76,6 +76,9 @@ jobs:
       - name: Compare all detectors
         run: cloudpulse compare
 
+      - name: Calibrated comparison (validation thresholds, pre-test refit)
+        run: cloudpulse calibrate
+
       - name: Render documentation figures
         run: cloudpulse figures --output-dir reports/generated/figures
 

@@ -1,6 +1,6 @@
 # Common development tasks. Run `make help` to list them.
 .DEFAULT_GOAL := help
-.PHONY: help install lint format typecheck test check data audit explore evaluate compare figures pipeline clean
+.PHONY: help install lint format typecheck test check data audit explore evaluate compare calibrate figures pipeline clean
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -39,10 +39,13 @@ evaluate:  ## Robust z-score detector reports
 compare:  ## Compare all detectors (point and event metrics)
 	cloudpulse compare
 
+calibrate:  ## Validation-chosen thresholds with a refit before the test period
+	cloudpulse calibrate
+
 figures:  ## Regenerate documentation figures
 	cloudpulse figures
 
-pipeline: audit explore evaluate compare figures  ## Run the full research pipeline
+pipeline: audit explore evaluate compare calibrate figures  ## Run the full research pipeline
 
 clean:  ## Remove caches and generated reports (keeps raw data)
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov reports/generated

@@ -4,6 +4,21 @@ All notable changes to CloudPulse are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-14
+
+### Added
+- **Calibrated protocol** (`cloudpulse calibrate`, `cloudpulse.evaluation.calibration`): one pooled threshold per detector chosen by validation F1, then a refit on all pre-test data (no labels) before scoring the test period ([results](docs/research/CALIBRATED_THRESHOLDS.md)).
+- Test precision rises for every detector: Isolation Forest 7.3% to 44.2%, static z-score 11.0% to 25.0%, rolling z-score 13.5% to 21.7%. Event recall falls for the Isolation Forest (98.5% to 83.3%) and the rolling detector (97.0% to 86.4%).
+- Documented error analysis showing that 5 of 60 series cause most false positives.
+- Negative results for alert persistence, an alert-rate cap and a majority vote.
+- 7 tests for the calibration module, including a check that rewriting test labels cannot change the chosen threshold. Coverage is now 94%.
+
+### Changed
+- CI and `make pipeline` now run the calibrated comparison as well.
+
+### Unchanged
+- The shared-protocol comparison and all earlier results; they reproduce exactly.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added

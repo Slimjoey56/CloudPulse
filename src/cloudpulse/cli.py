@@ -7,6 +7,7 @@ audit      Write the descriptive data-quality report.
 explore    Write per-series exploratory summaries.
 evaluate   Evaluate the static and causal rolling robust z-score detectors.
 compare    Compare every detector with point- and event-level metrics.
+calibrate  Choose thresholds on validation, refit on pre-test data, evaluate on test.
 figures    Render the README/documentation figures.
 
 Run ``cloudpulse <command> --help`` for the options of each command.
@@ -136,6 +137,20 @@ def run_compare(args: argparse.Namespace) -> None:
     print(comparison_markdown(comparison), end="")
 
 
+def run_calibrate(args: argparse.Namespace) -> None:
+    from cloudpulse.evaluation.calibration import build_calibrated_report, calibrated_markdown
+
+    frame, preparation = _load_prepared(args.data)
+    report = build_calibrated_report(frame)
+    report["preparation"] = preparation
+    _write_json(args.output, report)
+
+    markdown_path = args.output.with_suffix(".md")
+    markdown_path.write_text(calibrated_markdown(report), encoding="utf-8")
+    logger.info("Wrote %s", markdown_path)
+    print(calibrated_markdown(report), end="")
+
+
 def run_figures(args: argparse.Namespace) -> None:
     from cloudpulse.visualisation import render_all_figures
 
@@ -206,6 +221,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=REPORT_DIR / "microsoft_isolation_forest.json",
     )
     compare.set_defaults(handler=run_compare)
+
+    calibrate = commands.add_parser(
+        "calibrate", help="validation-chosen thresholds, refit before the test period"
+    )
+    data_option(calibrate)
+    calibrate.add_argument("--output", type=Path, default=REPORT_DIR / "calibrated_comparison.json")
+    calibrate.set_defaults(handler=run_calibrate)
 
     figures = commands.add_parser("figures", help="render documentation figures")
     data_option(figures)

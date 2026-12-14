@@ -4,7 +4,7 @@
 
 [![Python quality](https://github.com/Slimjoey56/CloudPulse/actions/workflows/quality.yml/badge.svg)](https://github.com/Slimjoey56/CloudPulse/actions/workflows/quality.yml)
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white)
-![Coverage](https://img.shields.io/badge/coverage-93%25-brightgreen)
+![Coverage](https://img.shields.io/badge/coverage-94%25-brightgreen)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikitlearn&logoColor=white)
 ![Ruff](https://img.shields.io/badge/lint-ruff-D7FF64?logo=ruff&logoColor=black)
 ![mypy](https://img.shields.io/badge/types-mypy-2A6DB2)
@@ -14,7 +14,19 @@ CloudPulse compares anomaly detectors on real cloud service metrics, such as req
 
 ## Results
 
-Three detectors, evaluated on the held-out final 20% of every series (45,051 test points, 66 labelled anomaly events) at the same predeclared threshold:
+**Headline:** calibrating each detector on validation data and refitting on all pre-test data raised Isolation Forest precision from **7.3% to 44.2%** and cut its false alarms from 19.5 to **3.0 per 1,000 points**, at the cost of missing more incidents. No test labels were used to choose anything.
+
+Test period: the final 20% of every series (45,051 points, 66 labelled anomaly events).
+
+**Calibrated protocol** (`cloudpulse calibrate`): one threshold per detector chosen by validation F1, then a refit on training plus validation data before scoring the test period.
+
+| Detector | Threshold | Precision | Recall | F1 | Event recall | False alarms per 1,000 points |
+|---|---:|---:|---:|---:|---:|---:|
+| Static robust z-score | 3.5 | 25.0% | **61.3%** | 35.5% | **92.4%** | 6.4 |
+| Causal rolling robust z-score | 5.5 | 21.7% | 43.6% | 29.0% | 86.4% | 4.7 |
+| Isolation Forest (causal features) | 8.0 | **44.2%** | 46.6% | **45.4%** | 83.3% | **3.0** |
+
+**Shared protocol** (`cloudpulse compare`): every detector fitted on training data only and alerting at the same predeclared threshold of 3.5.
 
 | Detector | Precision | Recall | F1 | Event recall | False alarms per 1,000 points |
 |---|---:|---:|---:|---:|---:|
@@ -26,14 +38,16 @@ Three detectors, evaluated on the held-out final 20% of every series (45,051 tes
 
 **What the results show**
 
-- **There is no single winner.** The Isolation Forest finds the most anomalies and misses just 1 of 66 incidents. The rolling detector has the best point-level F1. The static baseline raises the fewest false alarms.
-- **Point metrics alone can mislead.** The rolling detector has fewer false-positive *points* than the baseline but more than twice as many false *alarms* (541 vs 260), because its errors are scattered rather than grouped into runs. Event-level metrics were added for exactly this reason.
-- **Adaptive windows can forget sustained incidents.** In the example below, the rolling detector stops alerting during a long anomalous episode, because its window absorbs the new level and treats it as normal.
-- **Precision is still low for every detector**, so none is ready for production alerting. That is the next research target.
+- **Most false alarms came from stale references.** Five of the 60 series produced 74% to 88% of each detector's false positives, mostly after a lasting change in normal behaviour. Refitting on recent history before the test period fixes much of this: the static detector's precision more than doubles with no loss of event recall.
+- **One shared threshold was too low for some detectors.** Validation picked 8.0 for the Isolation Forest and 5.5 for the rolling detector.
+- **Precision costs incidents.** The calibrated Isolation Forest detects 55 of 66 events, against 65 before. When a missed incident is expensive, the calibrated static detector (61 of 66) or the uncalibrated Isolation Forest is the better choice.
+- **Point metrics alone can mislead.** Under the shared protocol the rolling detector has fewer false-positive *points* than the baseline but more than twice as many false *alarms* (541 vs 260), because its errors are scattered. Event-level metrics were added for exactly this reason.
+- **Adaptive windows can forget sustained incidents.** In the example below, the rolling detector stops alerting during a long anomalous episode, because its window absorbs the new level.
+- **Three other ideas failed** (alert persistence, an alert-rate cap and a majority vote) and are recorded with the calibration results.
 
 ![Telemetry with labelled anomalies and each detector's alerts](docs/figures/example_series_alerts.png)
 
-Full write-up: [detector comparison](docs/research/DETECTOR_COMPARISON_RESULTS.md) · [Isolation Forest protocol](docs/research/ISOLATION_FOREST.md) · [baseline results](docs/research/ROBUST_ZSCORE_BASELINE_RESULTS.md) · [rolling detector results](docs/research/CAUSAL_ROLLING_DETECTOR_RESULTS.md)
+Full write-up: [calibrated thresholds](docs/research/CALIBRATED_THRESHOLDS.md) · [detector comparison](docs/research/DETECTOR_COMPARISON_RESULTS.md) · [Isolation Forest protocol](docs/research/ISOLATION_FOREST.md) · [baseline results](docs/research/ROBUST_ZSCORE_BASELINE_RESULTS.md) · [rolling detector results](docs/research/CAUSAL_ROLLING_DETECTOR_RESULTS.md)
 
 ## How it works
 
@@ -47,6 +61,8 @@ flowchart LR
     E --> F2[Rolling z-score]
     E --> F3[Isolation Forest]
     F1 & F2 & F3 --> G[Shared evaluator<br/>point + event metrics]
+    F1 & F2 & F3 --> C2[Calibrate thresholds on validation<br/>refit on pre-test data]
+    C2 --> G
     G --> H[Reports & figures<br/>generated in CI]
 ```
 
@@ -59,7 +75,7 @@ flowchart LR
 
 | Practice | How |
 |---|---|
-| Tests | 51 pytest tests, **93% coverage**, CI fails below 85% |
+| Tests | 58 pytest tests, **94% coverage**, CI fails below 85% |
 | Static analysis | Ruff linting and formatting, mypy type checking |
 | CI | GitHub Actions on Python 3.11 and 3.12, plus a job that downloads the data, runs the whole pipeline and publishes the reports and figures |
 | Packaging | `pyproject.toml`, `src/` layout, one `cloudpulse` command |
@@ -78,6 +94,7 @@ pip install -e ".[dev]"
 
 cloudpulse download    # fetch the pinned dataset
 cloudpulse compare     # run all detectors and print the comparison table
+cloudpulse calibrate   # calibrated thresholds and pre-test refit
 ```
 
 Every command:
@@ -88,6 +105,7 @@ cloudpulse audit      write the data-quality report
 cloudpulse explore    write per-series exploratory summaries
 cloudpulse evaluate   evaluate the robust z-score detectors
 cloudpulse compare    compare all detectors, including event metrics
+cloudpulse calibrate  validation-chosen thresholds with a refit before the test period
 cloudpulse figures    regenerate the documentation figures
 ```
 
@@ -109,7 +127,7 @@ CloudPulse/
 │   ├── cli.py            # `cloudpulse` command
 │   ├── data/             # download, loading, validation, audit, preparation
 │   ├── detectors/        # robust z-score detectors, Isolation Forest
-│   ├── evaluation/       # event metrics, detector comparison
+│   ├── evaluation/       # event metrics, detector comparison, calibration
 │   ├── telemetry/        # record schema and validation
 │   └── visualisation.py  # documentation figures
 ├── tests/                # unit and end-to-end tests (synthetic data, mocked network)
@@ -125,7 +143,8 @@ CloudPulse/
 - [x] Static and causal rolling robust z-score detectors
 - [x] Isolation Forest under the same protocol
 - [x] Event-level metrics (detection delay, false alarms per 1,000 points)
-- [ ] Per-series error analysis and alarm suppression tuned on validation data
+- [x] Error analysis and calibration tuned on validation data ([write-up](docs/research/CALIBRATED_THRESHOLDS.md))
+- [ ] Confirm the calibrated results on a fresh hold-out period
 - [ ] Forecasting baseline for workload signals
 - [ ] Inference API and monitoring dashboard ([full roadmap](docs/ROADMAP.md))
 

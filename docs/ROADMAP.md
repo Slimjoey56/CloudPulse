@@ -45,6 +45,7 @@ This roadmap is dependency-driven. A stage is complete only when its acceptance 
 - [ ] Implement candidate forecasting models.
 - [x] Tune using validation data only (per-series threshold selection).
 - [x] Evaluate once on the held-out test period.
+- [x] Calibrate one threshold per detector on validation data and refit on all pre-test data before testing ([results](research/CALIBRATED_THRESHOLDS.md)).
 - [ ] Perform robustness and ablation analysis.
 
 **Exit criteria:** complete experiment records, comparison tables, and limitations.
@@ -72,6 +73,6 @@ This roadmap is dependency-driven. A stage is complete only when its acceptance 
 ## Stage 7 — Research communication
 - [ ] Write a reproducibility guide.
 - [ ] Publish dataset and model cards.
-- [ ] Document negative results and limitations.
+- [x] Document negative results and limitations (see the calibration write-up).
 - [ ] Prepare a technical report with methods, experiments, and evidence.
 - [ ] Record a demonstration using the working application.
